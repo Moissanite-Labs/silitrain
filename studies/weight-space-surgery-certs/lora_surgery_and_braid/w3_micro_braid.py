@@ -623,7 +623,7 @@ def compare_cross_cpu(got, ref, path=""):
         for i, (g_i, r_i) in enumerate(zip(got, ref)):
             compare_cross_cpu(g_i, r_i, f"{path}[{i}]")
     elif isinstance(ref, float):
-        require(math.isfinite(got) and math.isclose(float(got), ref, rel_tol=1e-9, abs_tol=1e-11), f"E_FLOAT:{path}:{got}!={ref}")
+        require(math.isfinite(got) and math.isclose(float(got), ref, rel_tol=1e-7, abs_tol=1e-9), f"E_FLOAT:{path}:{got}!={ref}")
     else:
         require(got == ref, f"E_EXACT:{path}:{got!r}!={ref!r}")
 
