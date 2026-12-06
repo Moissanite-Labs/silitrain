@@ -180,9 +180,9 @@ jobs:
         run: |
           set -euo pipefail
           for script_cmd in \
-            "w2_lora_surgery.py --check" \
+            "w2_lora_surgery.py --check-ci" \
             "test_w2_lora_surgery.py" \
-            "w3_micro_braid.py --check" \
+            "w3_micro_braid.py --check-ci" \
             "test_w3_micro_braid.py"; do
             b="$(mktemp)"
             ob="$(mktemp)"
@@ -190,9 +190,9 @@ jobs:
             eb="$(mktemp)"
             eob="$(mktemp)"
             ewe="$(mktemp)"
-            python3 -I -B $script_cmd > "$b" 2> "$eb"
-            python3 -I -O -B $script_cmd > "$ob" 2> "$eob"
-            python3 -I -B -W error $script_cmd > "$we" 2> "$ewe"
+            python3 -I -B $script_cmd > "$b" 2> "$eb" || { cat "$eb" >&2; exit 1; }
+            python3 -I -O -B $script_cmd > "$ob" 2> "$eob" || { cat "$eob" >&2; exit 1; }
+            python3 -I -B -W error $script_cmd > "$we" 2> "$ewe" || { cat "$ewe" >&2; exit 1; }
             cmp -s "$b" "$ob"
             cmp -s "$b" "$we"
             test ! -s "$eb"

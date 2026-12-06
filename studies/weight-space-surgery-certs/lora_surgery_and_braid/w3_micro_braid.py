@@ -24,6 +24,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", action="store_true")
+    group.add_argument("--check-ci", action="store_true")
     group.add_argument("--write-json", type=Path)
     return parser.parse_args()
 
@@ -608,13 +609,35 @@ def experiment():
                 pareto_interference=interference(arms))
 
 
+def compare_cross_cpu(got, ref, path=""):
+    require(type(got) is type(ref) or (isinstance(got, (int, float)) and isinstance(ref, float) and not isinstance(got, bool)), f"E_TYPE:{path}")
+    if isinstance(ref, dict):
+        require(set(got) == set(ref), f"E_KEYS:{path}")
+        for k in ref:
+            if path == ".protocol" and k in ("torch", "numpy"):
+                require(isinstance(got[k], str) and bool(got[k]), f"E_VER:{path}.{k}")
+                continue
+            compare_cross_cpu(got[k], ref[k], f"{path}.{k}")
+    elif isinstance(ref, list):
+        require(len(got) == len(ref), f"E_LEN:{path}")
+        for i, (g_i, r_i) in enumerate(zip(got, ref)):
+            compare_cross_cpu(g_i, r_i, f"{path}[{i}]")
+    elif isinstance(ref, float):
+        require(math.isfinite(got) and math.isclose(float(got), ref, rel_tol=1e-9, abs_tol=1e-11), f"E_FLOAT:{path}:{got}!={ref}")
+    else:
+        require(got == ref, f"E_EXACT:{path}:{got!r}!={ref!r}")
+
+
 def main(args):
     dest = ROOT / "w3_results.json"
     if args.write_json:
         require(args.write_json.resolve() == dest and not dest.is_symlink(), "E_OUTPUT_PATH")
-    data = (json.dumps(experiment(), sort_keys=True, indent=2, allow_nan=False)+"\n").encode("ascii")
+    result = experiment()
+    data = (json.dumps(result, sort_keys=True, indent=2, allow_nan=False)+"\n").encode("ascii")
     if args.check:
         require(dest.read_bytes() == data, "E_CANONICAL_MISMATCH")
+    elif args.check_ci:
+        compare_cross_cpu(json.loads(data), json.loads(dest.read_bytes()))
     else:
         dest.write_bytes(data)
     sys.stdout.buffer.write(data)

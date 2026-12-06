@@ -10,6 +10,7 @@ import sys
 import sysconfig
 import time
 from fractions import Fraction
+import math
 from pathlib import Path
 from math import isqrt
 
@@ -691,11 +692,28 @@ def canonical(obj):
     return (json.dumps(obj, sort_keys=True, indent=2, allow_nan=False)+"\n").encode("ascii")
 
 
+def _compare_cross_cpu(got, ref, path=""):
+    require(type(got) is type(ref) or (isinstance(got, (int, float)) and isinstance(ref, float) and not isinstance(got, bool)), f"ERR_TYPE:{path}")
+    if isinstance(ref, dict):
+        require(set(got) == set(ref), f"ERR_KEYS:{path}")
+        for k in ref:
+            _compare_cross_cpu(got[k], ref[k], f"{path}.{k}")
+    elif isinstance(ref, list):
+        require(len(got) == len(ref), f"ERR_LEN:{path}")
+        for i, (g_i, r_i) in enumerate(zip(got, ref)):
+            _compare_cross_cpu(g_i, r_i, f"{path}[{i}]")
+    elif isinstance(ref, float):
+        require(math.isfinite(got) and math.isclose(float(got), ref, rel_tol=1e-9, abs_tol=1e-11), f"ERR_FLOAT:{path}:{got}!={ref}")
+    else:
+        require(got == ref, f"ERR_EXACT:{path}:{got!r}!={ref!r}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--write-json", type=Path)
     group.add_argument("--check", action="store_true")
+    group.add_argument("--check-ci", action="store_true")
     group.add_argument("--profile", action="store_true", help="measure full run; noncanonical telemetry only")
     group.add_argument("--time-core", action="store_true", help="measure a wide factor-space solve only")
     args = parser.parse_args()
@@ -712,6 +730,8 @@ def main():
         return
     if args.check:
         require(data == dest.read_bytes(), "ERR_STALE_RESULTS")
+    elif args.check_ci:
+        _compare_cross_cpu(json.loads(data), json.loads(dest.read_bytes()))
     else:
         dest.write_bytes(data)
     sys.stdout.buffer.write(data)

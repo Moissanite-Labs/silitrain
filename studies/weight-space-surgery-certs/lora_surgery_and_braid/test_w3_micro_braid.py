@@ -111,7 +111,8 @@ class BraidTests(unittest.TestCase):
 
     def test_canonical_experiment(self):
         result = MOD.experiment()
-        self.assertEqual(result, json.loads((ROOT / 'w3_results.json').read_bytes()))
+        canon = json.loads(json.dumps(result, sort_keys=True, allow_nan=False))
+        MOD.compare_cross_cpu(canon, json.loads((ROOT / 'w3_results.json').read_bytes()))
         self.assertEqual(len(result['arms']), 8)
         self.assertGreaterEqual(result['protocol']['mc_samples_per_probe'], 10000)
         self.assertEqual(result['arms']['FULL_BRAID']['null_mean_drift'], 0)
